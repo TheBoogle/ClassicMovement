@@ -1,0 +1,6 @@
+C:\Users\Sam\source\repos\TheBoogle\OldTarkovMovement\ClassicMovement\bin\Debug\ClassicMovement.dll
+C:\Users\Sam\source\repos\TheBoogle\OldTarkovMovement\ClassicMovement\bin\Debug\ClassicMovement.pdb
+C:\Users\Sam\source\repos\TheBoogle\OldTarkovMovement\ClassicMovement\obj\Debug\ClassicMovement.csproj.AssemblyReference.cache
+C:\Users\Sam\source\repos\TheBoogle\OldTarkovMovement\ClassicMovement\obj\Debug\ClassicMovement.csproj.CoreCompileInputs.cache
+C:\Users\Sam\source\repos\TheBoogle\OldTarkovMovement\ClassicMovement\obj\Debug\ClassicMovement.dll
+C:\Users\Sam\source\repos\TheBoogle\OldTarkovMovement\ClassicMovement\obj\Debug\ClassicMovement.pdb
