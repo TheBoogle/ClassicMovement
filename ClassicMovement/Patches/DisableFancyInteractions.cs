@@ -20,10 +20,9 @@ namespace OldTarkovMovement.Patches
         }
 
         [PatchPrefix]
-        private static bool Prefix(MovementContext __instance)
+        private static bool Prefix(EInteraction interaction)
         {
-
-            return false;
+            return interaction != EInteraction.TakeItem;
         }
     }
 }

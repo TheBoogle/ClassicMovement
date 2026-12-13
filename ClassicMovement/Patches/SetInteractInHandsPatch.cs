@@ -28,6 +28,11 @@ namespace OldTarkovMovement.Patches
 
             try
             {
+                if (interaction == EInteraction.TakeItem)
+                {
+                    return true;
+                }
+
                 var playerField = typeof(MovementContext).GetField("_player", BindingFlags.NonPublic | BindingFlags.Instance);
 
                 if (playerField != null)
