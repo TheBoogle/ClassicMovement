@@ -1,5 +1,5 @@
-Mod for SPT Tarkov 
+Mod for SPT
 
-https://hub.sp-tarkov.com/files/file/2512-old-tarkov-movement-no-inertia/
+[Mod Page](https://sp-mod.com/mod/1860/classic-movement)
 
 [Server source code](https://github.com/TheBoogle/OldTarkovMovementServer)
