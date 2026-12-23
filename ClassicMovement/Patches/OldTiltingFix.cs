@@ -1,37 +1,36 @@
-﻿using EFT.Interactive;
 using EFT;
-using SPT.Reflection.Patching;
+using HarmonyLib;
+using SPTushonka.Reflection.Patching;
 using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Reflection;
-using System.Text;
-using System.Threading.Tasks;
 
-namespace OldTarkovMovement.Patches
+namespace OldTarkovMovement.Patches;
+
+/// <summary>
+/// Uses the old instant tilt instead of the modern inertia driven one.
+/// </summary>
+public class OldTiltingFix : ModulePatch
 {
-    public class OldTiltingFix : ModulePatch
+    protected override MethodBase GetTargetMethod()
     {
-        protected override MethodBase GetTargetMethod()
+        return AccessTools.Method(
+            typeof(MovementContext),
+            "InertiaSmoothTilt",
+            [typeof(float), typeof(float)]);
+    }
+
+    [PatchPrefix]
+    private static bool Prefix(MovementContext __instance, float smoothDiff, float deltaTime)
+    {
+        try
         {
-            // Replace with the target method's type and name
-            return typeof(MovementContext).GetMethod(nameof(MovementContext.InertiaSmoothTilt), BindingFlags.Public | BindingFlags.Instance);
+            __instance.LegacySmoothTilt(smoothDiff, deltaTime);
+            return false;
         }
-
-        [PatchPrefix]
-        private static bool Prefix(MovementContext __instance, float smoothDiff, float deltaTime)
+        catch (Exception ex)
         {
-            try
-            {
-                __instance.LegacySmoothTilt(smoothDiff, deltaTime);
-
-                return false;
-            }
-            catch (Exception ex)
-            {
-                Logger.LogError($"GenericPatch Prefix failed: {ex}");
-                return true;
-            }
+            Plugin.LogSource.LogError($"OldTiltingFix failed: {ex}");
+            return true;
         }
     }
 }
