@@ -1,54 +1,61 @@
-﻿using EFT;
-using SPT.Reflection.Patching;
+using EFT;
+using HarmonyLib;
+using SPTushonka.Reflection.Patching;
 using System;
 using System.Reflection;
 using UnityEngine;
 
-namespace OldTarkovMovement
+namespace OldTarkovMovement.Patches;
+
+/// <summary>
+/// Keeps the smoothed movement speed in sync with the clamped speed, which stops
+/// the speed from lagging behind when the player starts or stops moving.
+/// </summary>
+public class SmoothSpeedFix : ModulePatch
 {
-    public class SmoothSpeedFix : ModulePatch
+    protected override MethodBase GetTargetMethod()
     {
-        protected override MethodBase GetTargetMethod()
+        return AccessTools.Method(
+            typeof(MovementContext),
+            nameof(MovementContext.ManualUpdate),
+            [typeof(float)]);
+    }
+
+    [PatchPostfix]
+    private static void Postfix(MovementContext __instance, float deltaTime)
+    {
+        try
         {
-            // Replace with the target method's type and name
-            return typeof(MovementContext).GetMethod(nameof(MovementContext.ManualUpdate), BindingFlags.Public | BindingFlags.Instance);
+            var player = __instance._player;
+
+            if (player is null || player.Physical.Sprinting)
+            {
+                return;
+            }
+
+            var clampedSpeed = __instance.ClampedSpeed;
+            var difference = Math.Abs(__instance.SmoothedCharacterMovementSpeed - clampedSpeed);
+
+            if (difference < 1E-45f)
+            {
+                return;
+            }
+
+            if (difference > 0.001f)
+            {
+                __instance.SmoothedCharacterMovementSpeed = Mathf.Lerp(
+                    __instance.SmoothedCharacterMovementSpeed,
+                    clampedSpeed,
+                    deltaTime * EFTHardSettings.Instance.CHARACTER_SPEED_CHANGING_SPEED);
+
+                return;
+            }
+
+            __instance.SmoothedCharacterMovementSpeed = clampedSpeed;
         }
-
-        [PatchPostfix]
-        private static void Prefix(MovementContext __instance, float deltaTime)
+        catch (Exception ex)
         {
-            try
-            {
-                var playerField = typeof(MovementContext).GetField("_player", BindingFlags.NonPublic | BindingFlags.Instance);
-
-                if (playerField != null)
-                {
-                    Player player = playerField.GetValue(__instance) as Player;
-
-                    if (!player.Physical.Sprinting)
-                    {
-                        float clampedSpeed = __instance.ClampedSpeed;
-                        float num = Math.Abs(__instance.SmoothedCharacterMovementSpeed - clampedSpeed);
-                        if (num < 1E-45f)
-                        {
-                            return;
-                        }
-                        if (num > 0.001f)
-                        {
-                            __instance.SmoothedCharacterMovementSpeed = Mathf.Lerp(__instance.SmoothedCharacterMovementSpeed, clampedSpeed, deltaTime * EFTHardSettings.Instance.CHARACTER_SPEED_CHANGING_SPEED);
-                            return;
-                        }
-                        __instance.SmoothedCharacterMovementSpeed = clampedSpeed;
-                    }
-                }
-
-                return;
-            }
-            catch (Exception ex)
-            {
-                Logger.LogError($"GenericPatch Prefix failed: {ex}");
-                return;
-            }
+            Plugin.LogSource.LogError($"SmoothSpeedFix failed: {ex}");
         }
     }
 }

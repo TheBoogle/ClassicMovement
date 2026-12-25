@@ -1,40 +1,35 @@
-﻿using EFT.Interactive;
 using EFT;
-using SPT.Reflection.Patching;
+using HarmonyLib;
+using SPTushonka.Reflection.Patching;
 using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Reflection;
-using System.Text;
-using System.Threading.Tasks;
 
-namespace OldTarkovMovement.Patches
+namespace OldTarkovMovement.Patches;
+
+/// <summary>
+/// Lets the player aim without the modern movement speed penalty.
+/// </summary>
+public class AimingSlowdownPatch : ModulePatch
 {
-    public class AimingSlowdownPatch : ModulePatch
+    protected override MethodBase GetTargetMethod()
     {
-        protected override MethodBase GetTargetMethod()
+        return AccessTools.Method(
+            typeof(MovementContext),
+            nameof(MovementContext.SetAimingSlowdown),
+            [typeof(bool), typeof(float)]);
+    }
+
+    [PatchPrefix]
+    private static bool Prefix()
+    {
+        try
         {
-            // Replace with the target method's type and name
-            return typeof(MovementContext).GetMethod(nameof(MovementContext.SetAimingSlowdown), BindingFlags.Public | BindingFlags.Instance);
+            return Plugin.ModConfig.DoesAimingSlowYouDown;
         }
-
-        [PatchPrefix]
-        private static bool Prefix(MovementContext __instance)
+        catch (Exception ex)
         {
-            try
-            {
-                if (!Plugin.ModConfig.DoesAimingSlowYouDown)
-                {
-                    return false;
-                }
-
-                return true;
-            }
-            catch (Exception ex)
-            {
-                Logger.LogError($"GenericPatch Prefix failed: {ex}");
-                return true;
-            }
+            Plugin.LogSource.LogError($"AimingSlowdownPatch failed: {ex}");
+            return true;
         }
     }
 }

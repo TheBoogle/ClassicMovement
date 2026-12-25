@@ -1,127 +1,154 @@
-﻿using OldTarkovMovement;
-using OldTarkovMovement.Patches;
 using BepInEx;
-using System;
-using BepInEx.Bootstrap;
+using BepInEx.Logging;
+using BepInEx.Unity.IL2CPP;
 using EFT;
-using System.Threading.Tasks;
-using SPT.Common.Http;
-using Newtonsoft.Json;
+using OldTarkovMovement.Patches;
+using SPTushonka.Common.Http;
+using SPTushonka.Reflection.Patching;
+using System;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 
-namespace OldTarkovMovement
+namespace OldTarkovMovement;
+
+/// <summary>
+/// The settings the server sends to the client. Kept in sync with
+/// the <c>OldTarkovMovementConfig</c> on the server mod.
+/// </summary>
+public class OldTarkovMovementConfig
 {
-    public interface IFuckingConfig {
+    // The defaults match the settings.jsonc the server ships with, so a mod that
+    // cannot reach the server still behaves like the stock configuration.
+    public bool NostalgiaMode { get; set; }
+    public bool DoesAimingSlowYouDown { get; set; } = true;
+    public bool QuickTilting { get; set; } = true;
+    public bool NoInertia { get; set; } = true;
+    public bool BotsUseOldMovement { get; set; } = true;
+    public bool DoBushesSlowYouDown { get; set; }
+    public bool RemoveJitteryRotation { get; set; }
+}
+
+[BepInPlugin("com.boogle.classicmovement", "Classic Movement", "2.0.0")]
+[BepInDependency("com.sptushonka.core")]
+public class Plugin : BasePlugin
+{
+    public static ManualLogSource LogSource;
+
+    public static OldTarkovMovementConfig ModConfig = new();
+
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNameCaseInsensitive = true,
+        ReadCommentHandling = JsonCommentHandling.Skip,
+        AllowTrailingCommas = true,
+        NumberHandling = JsonNumberHandling.AllowReadingFromString,
+    };
+
+    public override void Load()
+    {
+        LogSource = Log;
+
+        ModConfig = FetchConfig();
+
+        if (ModConfig.NostalgiaMode)
+        {
+            LogSource.LogWarning("NostalgiaMode (old animations) is no longer supported on SPT 5.0, ignoring it.");
+        }
+
+        // No inertia is the heart of the mod: replace the modern movement states with the old ones.
+        if (ModConfig.NoInertia)
+        {
+            Enable(new StateReplacer());
+        }
+
+        Enable(new SmoothSpeedFix());
+
+        if (!ModConfig.DoBushesSlowYouDown)
+        {
+            Enable(new BushSpeedStateRemover());
+        }
+
+        if (ModConfig.QuickTilting)
+        {
+            Enable(new OldTiltingFix());
+        }
+
+        if (ModConfig.RemoveJitteryRotation)
+        {
+            EFTHardSettings.Instance.TRANSFORM_ROTATION_LERP_SPEED = 1000f;
+
+            Enable(new RemoveJitteryRotationPatch());
+            Enable(new RemoveStupidMotionSicknessBSGMade());
+        }
+
+        if (IL2CPPChainloader.Instance.Plugins.ContainsKey("com.fika.core"))
+        {
+            Enable(new FikaStateEnterPatch());
+            Enable(new FikaStateExitPatch());
+        }
+
+        Enable(new AimingSlowdownPatch());
+
+        ModulePatch.Summarise("Classic Movement");
+
+        LogSource.LogInfo("Completed: Classic Movement");
     }
 
-    public class OldTarkovMovementConfig : IFuckingConfig
+    private static void Enable(ModulePatch patch)
     {
-        public bool NostalgiaMode { get; set; }
-        public bool DoesAimingSlowYouDown { get; set; }
-        public bool QuickTilting { get; set; }
-        public bool NoInertia { get; set; }
-        public bool BotsUseOldMovement { get; set; }
-        public bool DoBushesSlowYouDown { get; set; }
-        public bool RemoveJitteryRotation { get; set; }
+        try
+        {
+            patch.Enable();
+        }
+        catch (Exception ex)
+        {
+            LogSource.LogError($"Failed to enable patch {patch.GetType().Name}: {ex}");
+        }
     }
 
-    [BepInPlugin("com.boogle.classicmovement", "Classic Movement", "1.1.3")]
-    public class Plugin : BaseUnityPlugin
+    private static OldTarkovMovementConfig FetchConfig()
     {
-        public static OldTarkovMovementConfig ModConfig;
-
-        private static T UpdateInfoFromServer<T>(string route) where T : class, IFuckingConfig
+        try
         {
-            var json = RequestHandler.GetJson(route);
+            var json = RequestHandler.GetJson("/ClassicMovement/GetConfig");
 
-            return JsonConvert.DeserializeObject<T>(json);
+            var config = Deserialize(json);
+
+            if (config is null)
+            {
+                LogSource.LogError("The server returned an empty Classic Movement config, using defaults.");
+                return new OldTarkovMovementConfig();
+            }
+
+            return config;
+        }
+        catch (Exception ex)
+        {
+            LogSource.LogError($"Could not read the Classic Movement config from the server, using defaults: {ex.Message}");
+            return new OldTarkovMovementConfig();
+        }
+    }
+
+    private static OldTarkovMovementConfig Deserialize(string json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return null;
         }
 
-        public void Awake()
+        // SPT routers hand strings back as JSON, which can leave the payload double encoded.
+        var trimmed = json.Trim();
+
+        if (trimmed.StartsWith("\"", StringComparison.Ordinal))
         {
-            ModConfig = UpdateInfoFromServer<OldTarkovMovementConfig>("/ClassicMovement/GetConfig");
-            //if (!ModConfig.NostalgiaMode)
-            //{
-            //    Logger.LogInfo("Using Modern Variant");
-            //}
-            //else
-            //{
-            //    Logger.LogInfo("Using Old Variant");
-            //}
+            var inner = JsonSerializer.Deserialize<string>(trimmed);
 
-            try
+            if (!string.IsNullOrWhiteSpace(inner))
             {
-                if (ModConfig.NoInertia)
-                {
-                    new StateReplacer().Enable();
-                }
-
-                new SmoothSpeedFix().Enable();
-                
-                if (!ModConfig.DoBushesSlowYouDown)
-                {
-                    new BushSpeedStateRemover().Enable();
-                }
-                
-                if (ModConfig.QuickTilting)
-                {
-                    new OldTiltingFix().Enable();
-                }
-                
-                if (ModConfig.RemoveJitteryRotation)
-                {
-                    new RemoveJitteryRotationPatch().Enable();
-                    new RemoveStupidMotionSicknessBSGMade().Enable();
-                }
-
-                new AimingSlowdownPatch().Enable();
-
-                
-
-                if (ModConfig.NostalgiaMode)
-                {
-                    //new DisableAnimatedBlindfirePatch().Enable();
-                    new ProceduralBlindfire().Enable();
-                    new SendHandsInteractionStateChangedPatch().Enable();
-                    new SetInteractInHandsPatch().Enable();
-                    new DisableFancyInteractions().Enable();
-                    new DropbackpackFix().Enable();
-
-                    if (!ModConfig.NoInertia)
-                    {
-                        new NostalgiaPatrolFixEnterPatch().Enable();
-                        new NostalgiaPatrolFixExitPatch().Enable();
-                    }
-
-                    //new BlindfireWhileRunning().Enable();
-
-                    DelayFikaLoad();
-                }
+                return JsonSerializer.Deserialize<OldTarkovMovementConfig>(inner, JsonOptions);
             }
-            catch (Exception ex)
-            {
-                Logger.LogError($"A PATCH IN {GetType().Name} FAILED. SUBSEQUENT PATCHES HAVE NOT LOADED");
-                Logger.LogError($"{GetType().Name}: {ex}");
-                throw;
-            }
-
-            Logger.LogInfo("Completed: Old Tarkov Movement");
         }
 
-        private async void DelayFikaLoad()
-        {
-            await Task.Delay(5 * 1000);
-            
-            bool FikaLoaded = Chainloader.PluginInfos.ContainsKey("com.fika.core");
-
-            if (FikaLoaded) // Fika patch
-            {
-                new FikaStateEnterPatch().Enable();
-                new FikaStateExitPatch().Enable();
-            }
-            else
-            {
-                Logger.LogInfo("Skipping Fika patch because Fika is not loaded.");
-            }
-        }
+        return JsonSerializer.Deserialize<OldTarkovMovementConfig>(trimmed, JsonOptions);
     }
 }

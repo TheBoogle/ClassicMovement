@@ -1,6 +1,0 @@
-C:\Users\Sam\source\repos\TheBoogle\OldTarkovMovement\AnimationReplacerPlugin\bin\Release\ClassicMovement.dll
-C:\Users\Sam\source\repos\TheBoogle\OldTarkovMovement\AnimationReplacerPlugin\bin\Release\ClassicMovement.pdb
-C:\Users\Sam\source\repos\TheBoogle\OldTarkovMovement\AnimationReplacerPlugin\obj\Release\ClassicMovement.csproj.AssemblyReference.cache
-C:\Users\Sam\source\repos\TheBoogle\OldTarkovMovement\AnimationReplacerPlugin\obj\Release\ClassicMovement.csproj.CoreCompileInputs.cache
-C:\Users\Sam\source\repos\TheBoogle\OldTarkovMovement\AnimationReplacerPlugin\obj\Release\ClassicMovement.dll
-C:\Users\Sam\source\repos\TheBoogle\OldTarkovMovement\AnimationReplacerPlugin\obj\Release\ClassicMovement.pdb
